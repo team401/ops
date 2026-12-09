@@ -128,11 +128,18 @@ function authOrigin(request: Request, env: RolesEnv) {
   return env.AUTH_WORKER_URL ?? "https://auth.team401.org";
 }
 
+// The device broker already carries this application's credential, so the role
+// calls reuse it when a separate credential is not set.
 function credentialFor(request: Request, env: RolesEnv) {
   if (new URL(request.url).hostname.startsWith("staging.")) {
-    return env.AUTH_APP_CREDENTIAL_STAGING ?? env.AUTH_APP_CREDENTIAL;
+    return (
+      env.AUTH_APP_CREDENTIAL_STAGING ??
+      env.AUTH_APP_CREDENTIAL ??
+      env.DEVICE_BROKER_CREDENTIAL_STAGING ??
+      env.DEVICE_BROKER_CREDENTIAL
+    );
   }
-  return env.AUTH_APP_CREDENTIAL;
+  return env.AUTH_APP_CREDENTIAL ?? env.DEVICE_BROKER_CREDENTIAL;
 }
 
 function roleErrorMessage(code: string | undefined) {
