@@ -24,7 +24,7 @@ The Parts, Scouting, and Battery links open Team 401's separate external apps.
 - Cloudflare R2 for task attachments
 - Team 401 Auth for identity and D1-backed Ops sessions
 
-The current frontend uses an Ops session cookie. The API retains Firebase token verification for older deployed frontends during rollout.
+The frontend and the API use the Ops session cookie from Team 401 Auth. Ops no longer uses Firebase.
 
 ## Local setup
 
@@ -78,7 +78,9 @@ The vinext build mirrors static assets to `out/` for Pages previews. Configure `
 
 `workers/api/wrangler.jsonc` defines the `team401-ops-api` Worker, shared D1 database, R2 bucket, allowed browser origins, and `api.ops.team401.org` custom domain.
 
-Apply migration `0009_team401_auth.sql` and deploy the API before publishing the frontend. The API rollout supports existing clients while new clients start using central sign-in, QR device links, and central password reset. Retain existing Firebase API configuration until the old clients are retired.
+Apply migration `0009_team401_auth.sql` and deploy the API before publishing the frontend. Sign-in, QR device links and password reset all go through Team 401 Auth.
+
+Coaches change Ops roles and subteams from the admin page. The API calls the Team 401 Auth app-role endpoints with `AUTH_APP_CREDENTIAL` (and `AUTH_APP_CREDENTIAL_STAGING` on staging). Set both secrets before deploy. The credential stays on the Worker and never reaches the browser.
 
 Renovate targets `staging`. Routine non-major updates may auto-merge only after validation succeeds. Promotion to `main` remains manual.
 

@@ -1,13 +1,19 @@
 import type { Role, Subteam, Certification } from "@/types";
 import { createD1Certification, deleteD1Certification, fetchCertifications, updateD1Certification } from "@/lib/certification-api";
+import { apiRequest } from "@/lib/api-request";
 import { deleteD1User, fetchUser, saveUser } from "@/lib/core-api";
 
+// Team 401 Auth owns the role. The Ops API changes it there and mirrors the
+// result into the Ops users table.
 export async function updateUserRoleAndSubteam(
   uid: string,
   changes: { role?: Role; subteam?: Subteam | null }
 ) {
-  const user = await fetchUser(uid);
-  await saveUser({ ...user, ...changes });
+  await apiRequest(`/admin/members/${encodeURIComponent(uid)}/role`, {
+    method: "POST",
+    body: JSON.stringify(changes),
+  }, "Could not change this account's role.");
+  window.dispatchEvent(new Event("ops:users-changed"));
 }
 
 export async function deleteUserProfile(uid: string) {
