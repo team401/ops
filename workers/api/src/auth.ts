@@ -5,6 +5,7 @@ import { createTeam401AuthHandlers } from "@team401/auth-worker";
 export interface AuthEnv {
   DB: D1Database;
   DEVICE_BROKER_CREDENTIAL: string;
+  DEVICE_BROKER_CREDENTIAL_STAGING?: string;
 }
 
 const authPaths = new Set([
@@ -31,12 +32,17 @@ function frontendRequest(request: Request) {
 }
 
 function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
+  // One Worker serves both environments and the broker binds a credential to
+  // its environment, so staging requests must present the staging credential.
+  const staging = brokerOrigin === "https://auth-staging.team401.org";
   return createTeam401AuthHandlers({
     application: "ops",
     getDatabase: () => env.DB,
     deviceBroker: {
       origin: brokerOrigin,
-      credential: env.DEVICE_BROKER_CREDENTIAL,
+      credential: staging
+        ? (env.DEVICE_BROKER_CREDENTIAL_STAGING ?? env.DEVICE_BROKER_CREDENTIAL)
+        : env.DEVICE_BROKER_CREDENTIAL,
       label: "Ops",
     },
     authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("staging.")
