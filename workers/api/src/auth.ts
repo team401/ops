@@ -4,9 +4,16 @@ import { createTeam401AuthHandlers } from "@team401/auth-worker";
 
 export interface AuthEnv {
   DB: D1Database;
+  DEVICE_BROKER_CREDENTIAL: string;
 }
 
-const authPaths = new Set(["/auth/session", "/auth/session/device-link", "/auth/session/password-reset"]);
+const authPaths = new Set([
+  "/auth/session",
+  "/auth/session/device-link",
+  "/auth/session/password-reset",
+  "/auth/session/device/authorize",
+  "/auth/session/device/token",
+]);
 const frontendOrigins = new Set(["https://ops.team401.org", "https://staging.ops.team401.org"]);
 
 export function isAuthRoute(path: string) {
@@ -23,10 +30,15 @@ function frontendRequest(request: Request) {
   return new Request(url, request);
 }
 
-function handlers(env: AuthEnv) {
+function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
   return createTeam401AuthHandlers({
     application: "ops",
     getDatabase: () => env.DB,
+    deviceBroker: {
+      origin: brokerOrigin,
+      credential: env.DEVICE_BROKER_CREDENTIAL,
+      label: "Ops",
+    },
     authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("staging.")
       ? "https://auth-staging.team401.org"
       : "https://auth.team401.org",
@@ -48,7 +60,10 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
       return json({ error: "Open Ops on its production or staging domain to sign in." }, 403, cors);
     }
     const incoming = frontendRequest(request);
-    const auth = handlers(env);
+    const brokerOrigin = new URL(incoming.url).hostname.startsWith("staging.")
+      ? "https://auth-staging.team401.org"
+      : "https://auth.team401.org";
+    const auth = handlers(env, brokerOrigin);
     let response: Response;
     if (path === "/auth/session") {
       if (method === "GET") {
@@ -66,6 +81,12 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
       else if (method === "PATCH") response = await auth.deviceLink.PATCH(incoming);
       else if (method === "DELETE") response = await auth.deviceLink.DELETE(incoming);
       else return methodNotAllowed(cors, "GET, POST, PATCH, DELETE, OPTIONS");
+    } else if (path === "/auth/session/device/authorize") {
+      if (method !== "POST") return methodNotAllowed(cors, "POST, OPTIONS");
+      response = await auth.deviceBroker.authorize(incoming);
+    } else if (path === "/auth/session/device/token") {
+      if (method !== "POST") return methodNotAllowed(cors, "POST, OPTIONS");
+      response = await auth.deviceBroker.token(incoming);
     } else {
       if (method !== "POST") return methodNotAllowed(cors, "POST, OPTIONS");
       response = await auth.passwordReset.POST(incoming);
@@ -77,6 +98,13 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
     const mappingError = message.includes("profile") || message.includes("identity could not be resolved");
     return json({ error: mappingError ? message : "The Ops session service could not complete sign-in." }, mappingError ? 403 : 500, cors);
   }
+}
+
+export async function authenticatedIdentity(request: Request, env: AuthEnv) {
+  if (!frontendOrigins.has(request.headers.get("Origin") ?? "")) throw new Error("Unauthorized");
+  const identity = await handlers(env).getIdentity(request);
+  if (!identity) throw new Error("Unauthorized");
+  return identity;
 }
 
 export async function authenticatedUid(request: Request, env: AuthEnv) {
