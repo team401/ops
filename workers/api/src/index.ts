@@ -5,13 +5,11 @@ import { handleCore, isCoreRoute } from "./core";
 import { handleNotifications, isNotificationRoute, sendDailyEmailDigests } from "./notifications";
 import { requireNonImpersonated } from "@team401/auth-worker";
 import { authenticatedIdentity, authenticatedUid, handleAuth, isAuthRoute, type AuthEnv } from "./auth";
-import { handleAuth as handleLegacyAuth, isAuthRoute as isLegacyAuthRoute, type AuthEnv as LegacyAuthEnv } from "./legacy-auth";
-import { verifyFirebaseToken } from "./firebase-auth";
+import { handleRoles, isRolesRoute, type RolesEnv } from "./roles";
 
-interface Env extends AuthEnv, LegacyAuthEnv {
+interface Env extends AuthEnv, RolesEnv {
   ATTACHMENTS: R2Bucket;
   DB: D1Database;
-  FIREBASE_PROJECT_ID: string;
   ALLOWED_ORIGINS: string;
   PAGES_HOST_SUFFIX: string;
   VAPID_PUBLIC_KEY?: string;
@@ -44,7 +42,10 @@ export default {
     if (isAuthRoute(url.pathname)) {
       return handleAuth(request, env, cors);
     }
-    if (isLegacyAuthRoute(url.pathname)) return handleLegacyAuth(request, env, cors);
+
+    if (isRolesRoute(url.pathname)) {
+      return handleRoles(request, env, cors);
+    }
 
     if (isCoreRoute(url.pathname)) {
       try {
@@ -190,20 +191,13 @@ export default {
 
 async function impersonationGuard(request: Request, env: Env, cors: Headers) {
   if (request.method === "GET") return null;
-  if (request.headers.get("Authorization")?.startsWith("Bearer ")) return null;
   const identity = await authenticatedIdentity(request, env);
   if (!requireNonImpersonated(identity)) return null;
   return json({ error: "This action is not available while signed in as another member." }, 403, cors);
 }
 
 async function requestUid(request: Request, env: Env) {
-  const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return authenticatedUid(request, env);
-  try {
-    return await verifyFirebaseToken(authorization.slice(7), env.FIREBASE_PROJECT_ID);
-  } catch {
-    throw new Error("Unauthorized");
-  }
+  return authenticatedUid(request, env);
 }
 
 interface CertificationRow {

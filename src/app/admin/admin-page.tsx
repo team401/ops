@@ -152,6 +152,11 @@ function RosterRow({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<"remove" | "reset" | null>(null);
 
+  const dirty =
+    role !== user.role ||
+    (role === "coach" ? false : (subteam || null) !== (user.subteam ?? null)) ||
+    pin !== savedPin;
+
   async function save() {
     setSaving(true);
     setSaveError(null);
@@ -248,8 +253,8 @@ function RosterRow({
             <>
               <button
                 onClick={save}
-                disabled={saving}
-                className={`${actionButton} text-blueprint border-blueprint/40 hover:bg-blueprint/10`}
+                disabled={saving || !dirty}
+                className={`${actionButton} text-blueprint border-blueprint/40 hover:bg-blueprint/10 disabled:opacity-50`}
               >
                 {saving ? "Saving…" : "Save"}
               </button>
