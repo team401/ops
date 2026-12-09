@@ -3,7 +3,8 @@
 import { handleOperations, isOperationsRoute } from "./operations";
 import { handleCore, isCoreRoute } from "./core";
 import { handleNotifications, isNotificationRoute, sendDailyEmailDigests } from "./notifications";
-import { authenticatedUid, handleAuth, isAuthRoute, type AuthEnv } from "./auth";
+import { requireNonImpersonated } from "@team401/auth-worker";
+import { authenticatedIdentity, authenticatedUid, handleAuth, isAuthRoute, type AuthEnv } from "./auth";
 import { handleAuth as handleLegacyAuth, isAuthRoute as isLegacyAuthRoute, type AuthEnv as LegacyAuthEnv } from "./legacy-auth";
 import { verifyFirebaseToken } from "./firebase-auth";
 
@@ -57,6 +58,10 @@ export default {
     if (isOperationsRoute(url.pathname)) {
       try {
         const uid = await requestUid(request, env);
+        if (url.pathname === "/calendar-events" || url.pathname.startsWith("/calendar-events/")) {
+          const blocked = await impersonationGuard(request, env, cors);
+          if (blocked) return blocked;
+        }
         return handleOperations(request, env, uid, cors);
       } catch (error) {
         return authenticatedError(error, cors, "Data request failed");
@@ -81,6 +86,8 @@ export default {
           const result = await env.DB.prepare("SELECT id, name, description, subteam FROM certifications ORDER BY name COLLATE NOCASE").all<CertificationRow>();
           return json(result.results, 200, cors);
         }
+        const blocked = await impersonationGuard(request, env, cors);
+        if (blocked) return blocked;
         await requireCoach(uid, env);
         if (request.method === "POST" && !certificationMatch[1]) {
           const certification = validateCertification(await request.json());
@@ -180,6 +187,14 @@ export default {
     context.waitUntil(sendDailyEmailDigests(env));
   },
 } satisfies ExportedHandler<Env>;
+
+async function impersonationGuard(request: Request, env: Env, cors: Headers) {
+  if (request.method === "GET") return null;
+  if (request.headers.get("Authorization")?.startsWith("Bearer ")) return null;
+  const identity = await authenticatedIdentity(request, env);
+  if (!requireNonImpersonated(identity)) return null;
+  return json({ error: "This action is not available while signed in as another member." }, 403, cors);
+}
 
 async function requestUid(request: Request, env: Env) {
   const authorization = request.headers.get("Authorization");
