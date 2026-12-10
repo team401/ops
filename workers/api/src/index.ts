@@ -3,13 +3,13 @@
 import { handleOperations, isOperationsRoute } from "./operations";
 import { handleCore, isCoreRoute } from "./core";
 import { handleNotifications, isNotificationRoute, sendDailyEmailDigests } from "./notifications";
-import { handleAuth, isAuthRoute, type AuthEnv } from "./auth";
-import { verifyFirebaseToken } from "./firebase-auth";
+import { requireNonImpersonated } from "@team401/auth-worker";
+import { authenticatedIdentity, authenticatedUid, handleAuth, isAuthRoute, type AuthEnv } from "./auth";
+import { handleRoles, isRolesRoute, type RolesEnv } from "./roles";
 
-interface Env extends AuthEnv {
+interface Env extends AuthEnv, RolesEnv {
   ATTACHMENTS: R2Bucket;
   DB: D1Database;
-  FIREBASE_PROJECT_ID: string;
   ALLOWED_ORIGINS: string;
   PAGES_HOST_SUFFIX: string;
   VAPID_PUBLIC_KEY?: string;
@@ -43,10 +43,13 @@ export default {
       return handleAuth(request, env, cors);
     }
 
+    if (isRolesRoute(url.pathname)) {
+      return handleRoles(request, env, cors);
+    }
+
     if (isCoreRoute(url.pathname)) {
       try {
-        const token = bearerToken(request);
-        const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+        const uid = await requestUid(request, env);
         return handleCore(request, env, uid, cors);
       } catch (error) {
         return authenticatedError(error, cors, "Data request failed");
@@ -55,8 +58,11 @@ export default {
 
     if (isOperationsRoute(url.pathname)) {
       try {
-        const token = bearerToken(request);
-        const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+        const uid = await requestUid(request, env);
+        if (url.pathname === "/calendar-events" || url.pathname.startsWith("/calendar-events/")) {
+          const blocked = await impersonationGuard(request, env, cors);
+          if (blocked) return blocked;
+        }
         return handleOperations(request, env, uid, cors);
       } catch (error) {
         return authenticatedError(error, cors, "Data request failed");
@@ -65,8 +71,7 @@ export default {
 
     if (isNotificationRoute(url.pathname)) {
       try {
-        const token = bearerToken(request);
-        const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+        const uid = await requestUid(request, env);
         return handleNotifications(request, env, uid, cors);
       } catch (error) {
         return authenticatedError(error, cors, "Notification request failed");
@@ -76,13 +81,14 @@ export default {
     const certificationMatch = url.pathname.match(certificationRoute);
     if (certificationMatch) {
       try {
-        const token = bearerToken(request);
-        const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+        const uid = await requestUid(request, env);
         if (request.method === "GET" && !certificationMatch[1]) {
           if (!await fetchD1Profile(env.DB, uid)) throw new Error("Forbidden");
           const result = await env.DB.prepare("SELECT id, name, description, subteam FROM certifications ORDER BY name COLLATE NOCASE").all<CertificationRow>();
           return json(result.results, 200, cors);
         }
+        const blocked = await impersonationGuard(request, env, cors);
+        if (blocked) return blocked;
         await requireCoach(uid, env);
         if (request.method === "POST" && !certificationMatch[1]) {
           const certification = validateCertification(await request.json());
@@ -132,8 +138,7 @@ export default {
     }
 
     try {
-      const token = bearerToken(request);
-      const uid = await verifyFirebaseToken(token, env.FIREBASE_PROJECT_ID);
+      const uid = await requestUid(request, env);
       const [task, profile] = await Promise.all([fetchD1Task(env.DB, taskId), fetchD1Profile(env.DB, uid)]);
       const authorized = Boolean(task && profile && canChangeAttachments(uid, task, profile));
       if (!authorized) {
@@ -184,10 +189,15 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-function bearerToken(request: Request) {
-  const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) throw new Error("Unauthorized");
-  return authorization.slice("Bearer ".length);
+async function impersonationGuard(request: Request, env: Env, cors: Headers) {
+  if (request.method === "GET") return null;
+  const identity = await authenticatedIdentity(request, env);
+  if (!requireNonImpersonated(identity)) return null;
+  return json({ error: "This action is not available while signed in as another member." }, 403, cors);
+}
+
+async function requestUid(request: Request, env: Env) {
+  return authenticatedUid(request, env);
 }
 
 interface CertificationRow {
@@ -251,6 +261,7 @@ function corsHeaders(origin: string | null, env: Env) {
   const headers = new Headers({
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Credentials": "true",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin",
   });
