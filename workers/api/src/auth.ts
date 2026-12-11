@@ -15,7 +15,7 @@ const authPaths = new Set([
   "/auth/session/device/authorize",
   "/auth/session/device/token",
 ]);
-const frontendOrigins = new Set(["https://ops.team401.org", "https://staging.ops.team401.org"]);
+const frontendOrigins = new Set(["https://ops.team401.org", "https://ops-staging.team401.org"]);
 
 export function isAuthRoute(path: string) {
   return authPaths.has(path);
@@ -45,7 +45,7 @@ function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
         : env.DEVICE_BROKER_CREDENTIAL,
       label: "Ops",
     },
-    authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("staging.")
+    authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("ops-staging.")
       ? "https://auth-staging.team401.org"
       : "https://auth.team401.org",
     resolveIdentity: async (identity) => {
@@ -66,7 +66,7 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
       return json({ error: "Open Ops on its production or staging domain to sign in." }, 403, cors);
     }
     const incoming = frontendRequest(request);
-    const brokerOrigin = new URL(incoming.url).hostname.startsWith("staging.")
+    const brokerOrigin = new URL(incoming.url).hostname.startsWith("ops-staging.")
       ? "https://auth-staging.team401.org"
       : "https://auth.team401.org";
     const auth = handlers(env, brokerOrigin);

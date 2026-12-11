@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   ...(basePath ? { basePath } : {}),
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "api.ops.team401.org" },
+      { protocol: "https", hostname: "ops-api.team401.org" },
       { protocol: "https", hostname: "api-staging.ops.team401.org" },
       { protocol: "https", hostname: "*.workers.dev" },
       { protocol: "http", hostname: "localhost" },

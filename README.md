@@ -37,7 +37,7 @@ npm install
 Create `.env.local`:
 
 ```env
-NEXT_PUBLIC_OPS_API_URL=https://api.ops.team401.org
+NEXT_PUBLIC_OPS_API_URL=https://ops-api.team401.org
 ```
 
 Application authorization is enforced by the Worker API.
@@ -69,14 +69,14 @@ Team 401 Auth owns account credentials. Ops authorizes requests against the exis
 ## Deployment flow
 
 - Feature branches open pull requests into `staging` and receive Cloudflare Worker preview deployments.
-- `staging` publishes to `https://staging.ops.team401.org`.
+- `staging` publishes to `https://ops-staging.team401.org`.
 - A manually reviewed `staging` → `main` pull request promotes the tested UI.
 - `main` publishes to `https://ops.team401.org`.
 - Production and staging share the Ops D1 database and R2 bucket. Central sign-in uses the corresponding Team 401 Auth environment.
 
 The vinext build mirrors static assets to `out/` for Pages previews. Configure `NEXT_PUBLIC_OPS_API_URL` for production and staging. Test authenticated flows on the stable custom domains, where the browser can send the session cookie to the same-site API.
 
-`workers/api/wrangler.jsonc` defines the `team401-ops-api` Worker, shared D1 database, R2 bucket, allowed browser origins, and `api.ops.team401.org` custom domain.
+`workers/api/wrangler.jsonc` defines the `team401-ops-api` Worker, shared D1 database, R2 bucket, allowed browser origins, and `ops-api.team401.org` custom domain.
 
 Apply migration `0009_team401_auth.sql` and deploy the API before publishing the frontend. Sign-in, QR device links and password reset all go through Team 401 Auth.
 

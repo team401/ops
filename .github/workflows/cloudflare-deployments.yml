@@ -35,7 +35,7 @@ jobs:
             const environment = production ? "production" : "staging";
             const environmentUrl = production
               ? "https://ops.team401.org"
-              : "https://staging.ops.team401.org";
+              : "https://ops-staging.team401.org";
 
             let cloudflareCheck;
             for (let attempt = 0; attempt < 60; attempt += 1) {
