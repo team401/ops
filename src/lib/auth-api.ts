@@ -7,12 +7,24 @@ export interface AuthUser {
   displayName: string;
 }
 
-export interface DeviceLinkStart {
-  id: string;
-  pollToken: string;
-  approvalUrl: string;
-  expiresAt: number;
+export interface DeviceSignInStart {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  verificationUriComplete: string;
+  expiresIn: number;
+  interval: number;
 }
+
+export type DeviceSignInPoll =
+  | { status: "pending" }
+  | {
+      status: "approved";
+      code: string;
+      state: string;
+      redirectUri: string;
+      codeVerifier?: string;
+    };
 
 type SessionIdentity = { memberId: string; email: string; displayName: string };
 
@@ -45,18 +57,18 @@ export function requestPasswordReset(email: string) {
   return apiRequest<{ requested: true }>("/auth/session/password-reset", { method: "POST", body: JSON.stringify({ email }) });
 }
 
-export function beginDeviceLink() {
-  return apiRequest<DeviceLinkStart>("/auth/session/device-link", { method: "POST" });
+export function beginDeviceSignIn() {
+  return apiRequest<DeviceSignInStart>(
+    "/auth/session/device/authorize",
+    { method: "POST", body: JSON.stringify({}) },
+    "Could not create a sign-in code.",
+  );
 }
 
-export function pollDeviceLink(id: string, token: string) {
-  const query = new URLSearchParams({ id, token });
-  return apiRequest<{ status: "pending" | "authenticated" }>(`/auth/session/device-link?${query}`, { cache: "no-store" });
-}
-
-export function respondToDeviceLink(id: string, token: string, approve: boolean) {
-  return apiRequest<{ approved?: true; denied?: true; email?: string }>("/auth/session/device-link", {
-    method: approve ? "PATCH" : "DELETE",
-    body: JSON.stringify({ id, token }),
-  });
+export function pollDeviceSignIn(deviceCode: string) {
+  return apiRequest<DeviceSignInPoll>(
+    "/auth/session/device/token",
+    { method: "POST", body: JSON.stringify({ deviceCode }) },
+    "Could not check the QR sign-in.",
+  );
 }

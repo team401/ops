@@ -31,13 +31,5 @@ export async function onRequest({ request }: PagesContext): Promise<Response> {
   outgoing.delete("access-control-allow-origin");
   outgoing.delete("access-control-allow-credentials");
   outgoing.set("cache-control", "no-store");
-  if (path.startsWith("/auth/session/device-link") && request.method === "POST" && response.ok) {
-    const payload = await response.json() as { approvalUrl: string };
-    const approval = new URL(payload.approvalUrl);
-    approval.protocol = incoming.protocol;
-    approval.host = incoming.host;
-    payload.approvalUrl = approval.toString();
-    return Response.json(payload, { status: response.status, headers: outgoing });
-  }
   return new Response(response.body, { status: response.status, headers: outgoing });
 }

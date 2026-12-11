@@ -78,7 +78,7 @@ The vinext build mirrors static assets to `out/` for Pages previews. Configure `
 
 `workers/api/wrangler.jsonc` defines the `team401-ops-api` Worker, shared D1 database, R2 bucket, allowed browser origins, and `ops-api.team401.org` custom domain.
 
-Apply migration `0009_team401_auth.sql` and deploy the API before publishing the frontend. Sign-in, QR device links and password reset all go through Team 401 Auth.
+Apply migration `0009_team401_auth.sql` and deploy the API before publishing the frontend. Sign-in, QR sign-in approvals and password reset all go through Team 401 Auth.
 
 Coaches change Ops roles and subteams from the admin page. The API calls the Team 401 Auth app-role endpoints with `AUTH_APP_CREDENTIAL` (and `AUTH_APP_CREDENTIAL_STAGING` on staging). Set both secrets before deploy. The credential stays on the Worker and never reaches the browser.
 
