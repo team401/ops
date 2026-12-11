@@ -10,7 +10,6 @@ export interface AuthEnv {
 
 const authPaths = new Set([
   "/auth/session",
-  "/auth/session/device-link",
   "/auth/session/password-reset",
   "/auth/session/device/authorize",
   "/auth/session/device/token",
@@ -43,6 +42,9 @@ function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
       credential: staging
         ? (env.DEVICE_BROKER_CREDENTIAL_STAGING ?? env.DEVICE_BROKER_CREDENTIAL)
         : env.DEVICE_BROKER_CREDENTIAL,
+      // The broker otherwise treats only `staging.*` hosts as staging, and Ops
+      // staging lives at `ops-staging.team401.org`.
+      environment: staging ? "staging" : "prod",
       label: "Ops",
     },
     authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("ops-staging.")
@@ -81,12 +83,6 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
       else if (method === "POST") response = await auth.session.POST(incoming);
       else if (method === "DELETE") response = await auth.session.DELETE(incoming);
       else return methodNotAllowed(cors, "GET, POST, DELETE, OPTIONS");
-    } else if (path === "/auth/session/device-link") {
-      if (method === "GET") response = await auth.deviceLink.GET(incoming);
-      else if (method === "POST") response = await auth.deviceLink.POST(incoming);
-      else if (method === "PATCH") response = await auth.deviceLink.PATCH(incoming);
-      else if (method === "DELETE") response = await auth.deviceLink.DELETE(incoming);
-      else return methodNotAllowed(cors, "GET, POST, PATCH, DELETE, OPTIONS");
     } else if (path === "/auth/session/device/authorize") {
       if (method !== "POST") return methodNotAllowed(cors, "POST, OPTIONS");
       response = await auth.deviceBroker.authorize(incoming);
