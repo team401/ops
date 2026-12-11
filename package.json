@@ -67,7 +67,8 @@
     "protobufjs@7.6.6": true,
     "workerd@1.20261103.1": true,
     "workerd@1.20261123.1": true,
-    "workerd@1.20261127.1": true
+    "workerd@1.20261127.1": true,
+    "workerd@1.20261208.1": true
   },
   "overrides": {
     "@grpc/grpc-js": "1.14.7",
