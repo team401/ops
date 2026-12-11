@@ -26,6 +26,11 @@ function qrErrorMessage(code: string) {
   return QR_ERRORS[code] ?? (code || "Could not finish QR sign-in.");
 }
 
+type QrState =
+  | { kind: "creating" }
+  | { kind: "waiting"; device: DeviceSignInStart & { image: string } }
+  | { kind: "failed"; message: string };
+
 export default function LoginPage() {
   const { authUser, loading, refreshSession } = useAuth();
   const router = useRouter();
@@ -34,10 +39,7 @@ export default function LoginPage() {
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [qrMode, setQrMode] = useState(false);
-  const [qrBusy, setQrBusy] = useState(false);
-  const [qrError, setQrError] = useState<string | null>(null);
-  const [device, setDevice] = useState<(DeviceSignInStart & { image: string }) | null>(null);
+  const [qr, setQr] = useState<QrState | null>(null);
   function destination() {
     const next = new URLSearchParams(window.location.search).get("next");
     if (!next?.startsWith("/")) return "/board";
@@ -65,33 +67,33 @@ export default function LoginPage() {
   }
 
   async function beginQrSignIn() {
-    setQrMode(true);
-    setQrBusy(true);
-    setQrError(null);
-    setDevice(null);
+    setQr({ kind: "creating" });
     try {
       const start = await beginDeviceSignIn();
       const image = await QRCode.toDataURL(start.verificationUriComplete, { width: 360, margin: 1, errorCorrectionLevel: "M" });
-      setDevice({ ...start, image });
+      setQr({ kind: "waiting", device: { ...start, image } });
     } catch (caught) {
-      setQrError(caught instanceof Error ? caught.message : "Could not create a sign-in code.");
-    } finally {
-      setQrBusy(false);
+      setQr({
+        kind: "failed",
+        message: caught instanceof Error ? caught.message : "Could not create a sign-in code.",
+      });
     }
   }
 
+  const deviceCode = qr?.kind === "waiting" ? qr.device.deviceCode : null;
+
   useEffect(() => {
-    if (!device) return;
+    if (!deviceCode) return;
     let cancelled = false;
     let timer: number | undefined;
-    const interval = Math.max(device.interval || 2, 2) * 1000;
+    let interval = 2000;
     const poll = async () => {
       try {
-        const result = await pollDeviceSignIn(device.deviceCode);
+        const result = await pollDeviceSignIn(deviceCode);
         if (result.status === "approved") {
           await completeCentralSignIn({
             code: result.code,
-            codeVerifier: result.codeVerifier ?? device.deviceCode,
+            codeVerifier: result.codeVerifier ?? deviceCode,
             redirectUri: result.redirectUri,
           });
           if (!(await refreshSession())) {
@@ -105,18 +107,22 @@ export default function LoginPage() {
         if (cancelled) return;
         const message = caught instanceof Error ? caught.message : "";
         if (message === "slow_down" || message === "too_many_requests") {
-          timer = window.setTimeout(poll, interval + 2000);
+          interval += 2000;
+          timer = window.setTimeout(poll, interval);
           return;
         }
-        setQrError(qrErrorMessage(message));
-        setDevice(null);
+        setQr({ kind: "failed", message: qrErrorMessage(message) });
       }
     };
     timer = window.setTimeout(poll, interval);
     return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
-  }, [device, refreshSession, router]);
+  }, [deviceCode, refreshSession, router]);
 
-  if (!resetMode && !qrMode) {
+  const waiting = qr?.kind === "waiting" ? qr.device : null;
+  const creating = qr?.kind === "creating";
+  const qrFailed = qr?.kind === "failed" ? qr.message : null;
+
+  if (!resetMode && !qr) {
     return <main className="flex-1 grid-paper flex items-center justify-center px-4">
       <div className="bg-paper-raised border border-steel-line rounded w-full max-w-sm p-8 space-y-4">
         <Team401SignIn
@@ -136,7 +142,7 @@ export default function LoginPage() {
   }
 
   return <main className="flex-1 grid-paper flex items-center justify-center px-4">
-    <form onSubmit={qrMode ? (event) => event.preventDefault() : handleResetRequest} className="bg-paper-raised border border-steel-line rounded w-full max-w-sm p-8 space-y-5">
+    <form onSubmit={qr ? (event) => event.preventDefault() : handleResetRequest} className="bg-paper-raised border border-steel-line rounded w-full max-w-sm p-8 space-y-5">
       <div><p className="tracked-label text-xs text-blueprint mb-1">401 Ops</p><h1 className="text-xl font-semibold">{resetMode ? "Reset your password" : "Sign in with a QR code"}</h1><p className="text-sm text-steel mt-1">{resetMode ? "Enter your Team 401 account email and we’ll send you a reset link." : "Scan this code with your phone camera, then approve it on the Team 401 page. An owner can choose who signs in."}</p></div>
       {resetMode ? <>
         <label className="block"><span className="tracked-label text-xs text-steel">Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="input mt-1" required autoComplete="email" /></label>
@@ -145,13 +151,13 @@ export default function LoginPage() {
         <button type="submit" disabled={submitting} className="btn-primary w-full">{submitting ? "Sending…" : "Send reset link"}</button>
         <button type="button" className="w-full text-sm font-medium text-blueprint hover:underline" onClick={() => { setResetMode(false); setError(null); }}>Back to sign in</button>
       </> : <>
-        {qrBusy && <div className="flex min-h-64 items-center justify-center text-sm text-steel">Creating secure code…</div>}
+        {creating && <div className="flex min-h-64 items-center justify-center text-sm text-steel">Creating secure code…</div>}
         {/* eslint-disable-next-line @next/next/no-img-element -- the QR code is a generated data URL */}
-        {device && <img src={device.image} alt="QR code for signing in this device" className="mx-auto w-full max-w-[300px] rounded-lg bg-white p-2" />}
-        {device && <p className="text-center text-sm text-steel">Code <strong className="tracked-label text-ink">{device.userCode}</strong> — or open <a className="font-medium text-blueprint hover:underline" href={device.verificationUriComplete} target="_blank" rel="noreferrer">the approval page</a> on this device.</p>}
-        {qrError && <p role="alert" className="text-sm text-danger">{qrError}</p>}
-        <p className="text-sm text-steel" role="status" aria-live="polite">{device ? "Waiting for approval…" : ""}</p>
-        <div className="grid grid-cols-2 gap-2"><button type="button" className="btn-secondary" onClick={() => { setQrMode(false); setDevice(null); setQrError(null); }}>Use password</button><button type="button" className="btn-primary" disabled={qrBusy} onClick={() => void beginQrSignIn()}>New code</button></div>
+        {waiting && <img src={waiting.image} alt="QR code for signing in this device" className="mx-auto w-full max-w-[300px] rounded-lg bg-white p-2" />}
+        {waiting && <p className="text-center text-sm text-steel">Code <strong className="tracked-label text-ink">{waiting.userCode}</strong> — or open <a className="font-medium text-blueprint hover:underline" href={waiting.verificationUriComplete} target="_blank" rel="noreferrer">the approval page</a> on this device.</p>}
+        {qrFailed && <p role="alert" className="text-sm text-danger">{qrFailed}</p>}
+        <p className="text-sm text-steel" role="status" aria-live="polite">{waiting ? "Waiting for approval…" : ""}</p>
+        <div className="grid grid-cols-2 gap-2"><button type="button" className="btn-secondary" onClick={() => { setQr(null); }}>Use password</button><button type="button" className="btn-primary" disabled={creating} onClick={() => void beginQrSignIn()}>New code</button></div>
       </>}
     </form>
   </main>;

@@ -14,7 +14,8 @@
     "worker:dev": "wrangler dev --config workers/api/wrangler.jsonc",
     "worker:deploy": "wrangler deploy --config workers/api/wrangler.jsonc",
     "d1:migrate": "wrangler d1 migrations apply team401-ops --remote --config workers/api/wrangler.jsonc",
-    "deploy:vinext": "vinext-cloudflare deploy"
+    "deploy:vinext": "vinext-cloudflare deploy",
+    "test": "vitest run"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -57,6 +58,7 @@
     "tailwindcss": "^4",
     "typescript": "^6.0.0",
     "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.157.0"
   },
   "allowScripts": {
