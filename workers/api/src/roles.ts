@@ -124,14 +124,14 @@ async function authRequest<T>(
 }
 
 function authOrigin(request: Request, env: RolesEnv) {
-  if (new URL(request.url).hostname.startsWith("staging.")) return "https://auth-staging.team401.org";
+  if (new URL(request.url).hostname.startsWith("ops-staging.")) return "https://auth-staging.team401.org";
   return env.AUTH_WORKER_URL ?? "https://auth.team401.org";
 }
 
 // The device broker already carries this application's credential, so the role
 // calls reuse it when a separate credential is not set.
 function credentialFor(request: Request, env: RolesEnv) {
-  if (new URL(request.url).hostname.startsWith("staging.")) {
+  if (new URL(request.url).hostname.startsWith("ops-staging.")) {
     return (
       env.AUTH_APP_CREDENTIAL_STAGING ??
       env.AUTH_APP_CREDENTIAL ??
