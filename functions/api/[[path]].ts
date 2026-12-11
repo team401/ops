@@ -13,16 +13,16 @@ export async function onRequest({ request }: PagesContext): Promise<Response> {
   if (path.startsWith("/central-auth") && !login) return new Response("Not found", { status: 404 });
   const target = new URL(login ? "/api/in-situ/login" : path, login
     ? "https://auth-staging.team401.org"
-    : "https://api.ops.team401.org");
+    : "https://ops-api.team401.org");
   target.search = incoming.search;
   const headers = new Headers(request.headers);
   headers.delete("host");
   headers.delete("authorization");
-  headers.set("Origin", "https://staging.ops.team401.org");
+  headers.set("Origin", "https://ops-staging.team401.org");
   let body: BodyInit | null = request.body;
   if (request.method === "POST" && (login || path === "/auth/session")) {
     const payload = await request.json() as Record<string, unknown>;
-    payload.redirectUri = "https://staging.ops.team401.org/auth/callback";
+    payload.redirectUri = "https://ops-staging.team401.org/auth/callback";
     if (login) payload.application = "ops";
     body = JSON.stringify(payload);
   }
