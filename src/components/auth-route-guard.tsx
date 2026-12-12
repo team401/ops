@@ -7,7 +7,13 @@ import { withBasePath } from "@/lib/base-path";
 
 function isPublicPath(pathname: string) {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return normalized === "/" || normalized === "/login";
+  // The central sign-in pages must load before Ops has a session.
+  return (
+    normalized === "/" ||
+    normalized === "/login" ||
+    normalized === "/auth/start" ||
+    normalized === "/auth/callback"
+  );
 }
 
 export function AuthRouteGuard({ children }: { children: ReactNode }) {
@@ -17,7 +23,15 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
   const mustSignIn = !loading && !authUser && !publicPath;
 
   useEffect(() => {
-    if (mustSignIn) window.location.replace(withBasePath("/login/"));
+    if (!mustSignIn) return;
+    if (window.sessionStorage.getItem("ops-signed-out") === "1") {
+      window.location.replace(withBasePath("/login/"));
+      return;
+    }
+    const next = window.location.pathname + window.location.search;
+    window.location.replace(
+      withBasePath(`/auth/start?next=${encodeURIComponent(next)}`),
+    );
   }, [mustSignIn]);
 
   if (loading && !publicPath) {
