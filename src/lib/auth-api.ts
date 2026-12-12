@@ -1,5 +1,12 @@
-import type { AuthorizationExchange } from "@team401/web-ui";
 import { apiRequest } from "@/lib/api-request";
+
+// The shared UI package no longer exports this type. These are the values the
+// central Auth service sends back to this app.
+type AuthorizationExchange = {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+};
 
 export interface AuthUser {
   uid: string;
