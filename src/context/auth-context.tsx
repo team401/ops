@@ -5,6 +5,7 @@ import type { UserProfile, Subteam } from "@/types";
 import { registerDeviceSession, removeCurrentDeviceSession, watchDeviceRevocation } from "@/lib/device-sessions";
 import { fetchUser } from "@/lib/core-api";
 import { fetchAuthSession, signOutSession, type AuthUser } from "@/lib/auth-api";
+import { centralSessionStatus, signOutCentralSession } from "@/lib/central-sign-in";
 
 interface AuthContextValue {
   authUser: AuthUser | null;
@@ -36,6 +37,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const user = await fetchAuthSession();
+    // Signing out of the central Auth page ends every app session. Drop the
+    // Ops session as soon as the central session is gone.
+    const central = user ? await centralSessionStatus() : "unknown";
+    if (user && central === "out") {
+      await signOutSession().catch(() => undefined);
+      setAuthUser(null);
+      setActualProfile(null);
+      setSimulatedProfile(null);
+      setSimulationUid(null);
+      window.sessionStorage.removeItem("ops-simulation-uid");
+      setAuthLoading(false);
+      setProfileLoading(false);
+      return null;
+    }
+    if (user) window.sessionStorage.removeItem("ops-signed-out");
     setAuthUser(user);
     setAuthLoading(false);
     if (!user) {
@@ -51,6 +67,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => { queueMicrotask(() => void refreshSession()); }, [refreshSession]);
+
+  // A sign-out in another app must close this tab too. Check when the member
+  // comes back to the window.
+  useEffect(() => {
+    const check = () => {
+      if (authUser) void refreshSession();
+    };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [authUser, refreshSession]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -92,6 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (authUser) await removeCurrentDeviceSession(authUser.uid).catch(() => undefined);
     await signOutSession();
+    await signOutCentralSession();
+    // Do not jump straight back through central sign-in on the same visit.
+    window.sessionStorage.setItem("ops-signed-out", "1");
     setAuthUser(null);
     setActualProfile(null);
     setSimulatedProfile(null);

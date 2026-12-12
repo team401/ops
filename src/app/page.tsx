@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { AuthLoading } from "@/components/auth-loading";
 
 export default function RootPage() {
   const { authUser, loading } = useAuth();
@@ -10,12 +11,15 @@ export default function RootPage() {
 
   useEffect(() => {
     if (loading) return;
-    router.replace(authUser ? "/board" : "/login");
+    const next = window.location.pathname + window.location.search;
+    router.replace(
+      authUser
+        ? "/board"
+        : window.sessionStorage.getItem("ops-signed-out") === "1"
+          ? "/login"
+          : `/auth/start?next=${encodeURIComponent(next)}`,
+    );
   }, [loading, authUser, router]);
 
-  return (
-    <main className="flex-1 flex items-center justify-center">
-      <p className="tracked-label text-sm text-steel">Loading…</p>
-    </main>
-  );
+  return <AuthLoading />;
 }

@@ -38,6 +38,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run lint
+      - run: npm test
       - run: npm run worker:check
       - name: Bundle Cloudflare Worker
         run: npm exec -- wrangler deploy --dry-run --config workers/api/wrangler.jsonc

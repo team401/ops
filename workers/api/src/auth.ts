@@ -1,6 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 
-import { createTeam401AuthHandlers } from "@team401/auth-worker";
+import { createTeam401AuthHandlers, type Team401Identity } from "@team401/auth-worker";
 
 export interface AuthEnv {
   DB: D1Database;
@@ -10,7 +10,6 @@ export interface AuthEnv {
 
 const authPaths = new Set([
   "/auth/session",
-  "/auth/session/device-link",
   "/auth/session/password-reset",
   "/auth/session/device/authorize",
   "/auth/session/device/token",
@@ -31,6 +30,39 @@ function frontendRequest(request: Request) {
   return new Request(url, request);
 }
 
+const OPS_SUBTEAMS = new Set(["mechanical", "electrical", "programming", "cad", "outreach", "finance"]);
+
+// A member added in the central roster has no legacy Ops profile. Match the
+// local profile by email, then create one from the central role when the
+// member has never used Ops. The legacy UID stays the first choice.
+async function resolveOpsUid(db: D1Database, identity: Team401Identity & { subteam?: string | null }) {
+  const legacyUid = identity.applicationUserId ?? "";
+  const byLegacyUid = legacyUid
+    ? await db.prepare("SELECT uid FROM users WHERE uid = ?").bind(legacyUid).first<{ uid: string }>()
+    : null;
+  const profile = byLegacyUid ?? await db
+    .prepare("SELECT uid FROM users WHERE lower(email) = lower(?) LIMIT 1")
+    .bind(identity.email)
+    .first<{ uid: string }>();
+  if (profile) return profile.uid;
+  const uid = `auth_${identity.memberId}`;
+  const role = ["coach", "student_leader", "student"].includes(identity.role ?? "")
+    ? (identity.role as string)
+    : "student";
+  const subteam =
+    typeof identity.subteam === "string" && OPS_SUBTEAMS.has(identity.subteam)
+      ? identity.subteam
+      : null;
+  await db
+    .prepare(
+      `INSERT INTO users (uid, display_name, email, role, subteam, certification_ids, created_at, must_reset_password)
+       VALUES (?, ?, ?, ?, ?, '[]', ?, 0) ON CONFLICT(uid) DO NOTHING`,
+    )
+    .bind(uid, identity.displayName, identity.email, role, subteam, new Date().toISOString())
+    .run();
+  return uid;
+}
+
 function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
   // One Worker serves both environments and the broker binds a credential to
   // its environment, so staging requests must present the staging credential.
@@ -43,18 +75,18 @@ function handlers(env: AuthEnv, brokerOrigin = "https://auth.team401.org") {
       credential: staging
         ? (env.DEVICE_BROKER_CREDENTIAL_STAGING ?? env.DEVICE_BROKER_CREDENTIAL)
         : env.DEVICE_BROKER_CREDENTIAL,
+      // The broker otherwise treats only `staging.*` hosts as staging, and Ops
+      // staging lives at `ops-staging.team401.org`.
+      environment: staging ? "staging" : "prod",
       label: "Ops",
     },
     authOrigin: (incoming) => new URL(incoming.url).hostname.startsWith("ops-staging.")
       ? "https://auth-staging.team401.org"
       : "https://auth.team401.org",
-    resolveIdentity: async (identity) => {
-      const uid = identity.applicationUserId;
-      if (!uid) throw new Error("Application identity could not be resolved.");
-      const profile = await env.DB.prepare("SELECT uid FROM users WHERE uid = ?").bind(uid).first<{ uid: string }>();
-      if (!profile) throw new Error("This account does not have an Ops profile.");
-      return { ...identity, memberId: profile.uid };
-    },
+    resolveIdentity: async (identity) => ({
+      ...identity,
+      memberId: await resolveOpsUid(env.DB, identity),
+    }),
   });
 }
 
@@ -81,12 +113,6 @@ export async function handleAuth(request: Request, env: AuthEnv, cors: Headers) 
       else if (method === "POST") response = await auth.session.POST(incoming);
       else if (method === "DELETE") response = await auth.session.DELETE(incoming);
       else return methodNotAllowed(cors, "GET, POST, DELETE, OPTIONS");
-    } else if (path === "/auth/session/device-link") {
-      if (method === "GET") response = await auth.deviceLink.GET(incoming);
-      else if (method === "POST") response = await auth.deviceLink.POST(incoming);
-      else if (method === "PATCH") response = await auth.deviceLink.PATCH(incoming);
-      else if (method === "DELETE") response = await auth.deviceLink.DELETE(incoming);
-      else return methodNotAllowed(cors, "GET, POST, PATCH, DELETE, OPTIONS");
     } else if (path === "/auth/session/device/authorize") {
       if (method !== "POST") return methodNotAllowed(cors, "POST, OPTIONS");
       response = await auth.deviceBroker.authorize(incoming);
