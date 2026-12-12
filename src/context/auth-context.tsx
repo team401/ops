@@ -68,6 +68,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { queueMicrotask(() => void refreshSession()); }, [refreshSession]);
 
+  // A sign-out in another app must close this tab too. Check when the member
+  // comes back to the window.
+  useEffect(() => {
+    const check = () => {
+      if (authUser) void refreshSession();
+    };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [authUser, refreshSession]);
+
   useEffect(() => {
     if (!authUser) return;
     let active = true;
