@@ -23,6 +23,12 @@
         "eslint"
       ],
       "allowedVersions": "<10"
+    },
+    {
+      "description": "Hold the Cloudflare Vite plugin 2 until it gets a migration",
+      "matchPackageNames": ["@cloudflare/vite-plugin"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }
