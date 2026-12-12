@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { AuthLoading } from "@/components/auth-loading";
 
 export default function RootPage() {
   const { authUser, loading } = useAuth();
@@ -20,9 +21,5 @@ export default function RootPage() {
     );
   }, [loading, authUser, router]);
 
-  return (
-    <main className="flex-1 flex items-center justify-center">
-      <p className="tracked-label text-sm text-steel">Loading…</p>
-    </main>
-  );
+  return <AuthLoading />;
 }

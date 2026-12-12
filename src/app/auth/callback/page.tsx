@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { finishCentralSignIn } from "@/lib/central-sign-in";
+import { AuthLoading } from "@/components/auth-loading";
 
 // Turn the one-time code from Team 401 Auth into an Ops session.
 export default function CentralSignInCallbackPage() {
@@ -27,17 +28,15 @@ export default function CentralSignInCallbackPage() {
       );
   }, []);
 
+  if (!error) return <AuthLoading />;
+
   return (
     <main className="flex-1 flex items-center justify-center px-4">
       <div className="space-y-3 text-center">
-        <p className="tracked-label text-sm text-steel">
-          {error || "Signing you in…"}
-        </p>
-        {error ? (
-          <a className="btn-secondary inline-block px-4 py-2" href="/login">
-            Sign in with a password
-          </a>
-        ) : null}
+        <p className="tracked-label text-sm text-steel">{error}</p>
+        <a className="btn-secondary inline-block px-4 py-2" href="/login">
+          Sign in with a password
+        </a>
       </div>
     </main>
   );

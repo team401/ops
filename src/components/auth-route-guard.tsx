@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
 import { withBasePath } from "@/lib/base-path";
+import { AuthLoading } from "./auth-loading";
 
 function isPublicPath(pathname: string) {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -37,13 +38,7 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
     );
   }, [mustSignIn]);
 
-  if (loading && !publicPath) {
-    return <main className="flex flex-1 items-center justify-center"><p className="tracked-label text-sm text-steel">Loading…</p></main>;
-  }
-
-  if (mustSignIn) {
-    return <main className="flex flex-1 items-center justify-center"><p className="tracked-label text-sm text-steel">Redirecting to sign in…</p></main>;
-  }
+  if ((loading && !publicPath) || mustSignIn) return <AuthLoading />;
 
   return <>{children}</>;
 }

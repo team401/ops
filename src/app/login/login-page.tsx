@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { centralAuthOrigin, rememberPendingNext } from "@/lib/central-sign-in";
+import { AuthLoading } from "@/components/auth-loading";
 
 // The password form lives on the shared Team 401 Auth page. This route goes
 // there without a return path, so a failed central sign-in cannot loop back
@@ -18,11 +19,5 @@ export default function LoginPage() {
     );
   }, []);
 
-  return (
-    <main className="flex-1 grid-paper flex items-center justify-center px-4">
-      <p className="tracked-label text-sm text-steel">
-        Taking you to Team 401 sign-in…
-      </p>
-    </main>
-  );
+  return <AuthLoading />;
 }
