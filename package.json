@@ -23,7 +23,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@tanstack/react-query": "^5.101.4",
     "@team401/auth-worker": "0.4.0",
-    "@team401/web-ui": "0.4.2",
+    "@team401/web-ui": "0.6.0",
     "@types/papaparse": "^5.5.2",
     "@vinext/cloudflare": "^1.5.0",
     "clsx": "^2.1.1",
