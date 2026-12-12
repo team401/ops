@@ -37,11 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const user = await fetchAuthSession();
-    // Signing out of the central Auth page ends every app session. Drop the
-    // Ops session as soon as the central session is gone.
-    const central = user ? await centralSessionStatus() : "unknown";
-    if (user && central === "out") {
-      await signOutSession().catch(() => undefined);
+    if (!user) {
       setAuthUser(null);
       setActualProfile(null);
       setSimulatedProfile(null);
@@ -51,18 +47,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfileLoading(false);
       return null;
     }
-    if (user) window.sessionStorage.removeItem("ops-signed-out");
+    window.sessionStorage.removeItem("ops-signed-out");
+    // The page can draw as soon as the session arrives. The profile loads from
+    // the authUser effect, beside the central session check below.
     setAuthUser(user);
     setAuthLoading(false);
-    if (!user) {
+    setProfileLoading(true);
+    // Signing out of the central Auth page ends every app session. This check
+    // must not hold up the page, so it runs beside the profile load.
+    void centralSessionStatus().then(async (central) => {
+      if (central !== "out") return;
+      await signOutSession().catch(() => undefined);
+      setAuthUser(null);
       setActualProfile(null);
       setSimulatedProfile(null);
       setSimulationUid(null);
       window.sessionStorage.removeItem("ops-simulation-uid");
       setProfileLoading(false);
-    } else {
-      setProfileLoading(true);
-    }
+    });
     return user;
   }, []);
 
