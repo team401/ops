@@ -1,19 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { centralAuthOrigin, safeNext } from "@/lib/central-sign-in";
+import { centralAuthOrigin } from "@/lib/central-sign-in";
 
-// Sign-in always happens on the shared Team 401 Auth page. After a sign-out,
-// open that page without a return path so it does not sign the member straight
-// back in.
+// The password form lives on the shared Team 401 Auth page. This route goes
+// there without a return path, so a failed central sign-in cannot loop back
+// through the app.
 export default function LoginPage() {
   useEffect(() => {
-    const next = safeNext(new URLSearchParams(window.location.search).get("next"));
-    if (window.sessionStorage.getItem("ops-signed-out") === "1") {
-      window.location.replace(`${centralAuthOrigin()}/login.html?application=ops`);
-      return;
-    }
-    window.location.replace(`/auth/start?next=${encodeURIComponent(next)}`);
+    window.location.replace(
+      `${centralAuthOrigin()}/login.html?application=ops`,
+    );
   }, []);
 
   return (
