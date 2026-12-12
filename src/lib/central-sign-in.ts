@@ -36,6 +36,29 @@ export function centralAuthOrigin() {
     : "https://auth.team401.org";
 }
 
+// Ask the central Auth page whether its session is live. The auth cookie is on
+// the same site, so the browser sends it from Ops.
+export async function centralSessionStatus(): Promise<"in" | "out" | "unknown"> {
+  try {
+    const response = await fetch(`${centralAuthOrigin()}/api/account/status`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    return response.ok ? "in" : "out";
+  } catch {
+    return "unknown";
+  }
+}
+
+export async function signOutCentralSession() {
+  await fetch(`${centralAuthOrigin()}/api/account/sign-out`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }).catch(() => undefined);
+}
+
 // Send the browser to Team 401 Auth. If it has a session, it returns a code
 // right away, so the member does not sign in a second time.
 export async function startCentralSignIn(next: string | null) {
