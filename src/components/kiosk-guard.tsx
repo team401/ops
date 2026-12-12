@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
+import { AuthLoading } from "./auth-loading";
 import {
   clearKioskSession,
   getKioskSession,
@@ -48,13 +49,7 @@ export function KioskGuard({ children }: { children: ReactNode }) {
   // Check sessionStorage before showing any route. Once locked, hide every
   // route reached through Back/Forward while its URL is replaced with the
   // timeclock. This avoids flashing privileged coach content during redirect.
-  if (!checked) {
-    return (
-      <main className="fixed inset-0 z-[100] grid place-items-center bg-paper grid-paper">
-        <p className="tracked-label text-sm text-steel">Loading…</p>
-      </main>
-    );
-  }
+  if (!checked) return <AuthLoading />;
 
   if (kioskActive && !isTimeclockPath(pathname)) {
     return (
