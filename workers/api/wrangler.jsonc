@@ -10,6 +10,10 @@
 		{
 			"pattern": "ops-api.team401.org",
 			"custom_domain": true
+		},
+		{
+			"pattern": "api.ops.team401.org",
+			"custom_domain": true
 		}
 	],
 	"observability": {
