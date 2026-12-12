@@ -36,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     const user = await fetchAuthSession();
+    if (user) window.sessionStorage.removeItem("ops-signed-out");
     setAuthUser(user);
     setAuthLoading(false);
     if (!user) {
@@ -92,6 +93,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (authUser) await removeCurrentDeviceSession(authUser.uid).catch(() => undefined);
     await signOutSession();
+    // Do not jump straight back through central sign-in on the same visit.
+    window.sessionStorage.setItem("ops-signed-out", "1");
     setAuthUser(null);
     setActualProfile(null);
     setSimulatedProfile(null);

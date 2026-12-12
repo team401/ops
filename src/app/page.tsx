@@ -10,7 +10,13 @@ export default function RootPage() {
 
   useEffect(() => {
     if (loading) return;
-    router.replace(authUser ? "/board" : "/login");
+    router.replace(
+      authUser
+        ? "/board"
+        : window.sessionStorage.getItem("ops-signed-out") === "1"
+          ? "/login"
+          : "/auth/start",
+    );
   }, [loading, authUser, router]);
 
   return (
