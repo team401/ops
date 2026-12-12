@@ -25,7 +25,10 @@ export function AuthRouteGuard({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!mustSignIn) return;
     if (window.sessionStorage.getItem("ops-signed-out") === "1") {
-      window.location.replace(withBasePath("/login/"));
+      const next = window.location.pathname + window.location.search;
+      window.location.replace(
+        withBasePath(`/login/?next=${encodeURIComponent(next)}`),
+      );
       return;
     }
     const next = window.location.pathname + window.location.search;

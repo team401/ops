@@ -11,7 +11,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loading && !authUser) {
       if (window.sessionStorage.getItem("ops-signed-out") === "1") {
-        router.replace("/login");
+        const next = window.location.pathname + window.location.search;
+        router.replace(`/login?next=${encodeURIComponent(next)}`);
         return;
       }
       const next = window.location.pathname + window.location.search;

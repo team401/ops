@@ -30,6 +30,21 @@ export function safeNext(value: string | null): string {
   }
 }
 
+const PENDING_NEXT_KEY = "team401-ops-next";
+
+// Keep the requested page in this tab while the browser visits Auth. Auth
+// returns to /auth/start without a query, so the path must wait here.
+export function rememberPendingNext(value: string | null) {
+  if (value) window.sessionStorage.setItem(PENDING_NEXT_KEY, safeNext(value));
+  else window.sessionStorage.removeItem(PENDING_NEXT_KEY);
+}
+
+export function takePendingNext(): string | null {
+  const value = window.sessionStorage.getItem(PENDING_NEXT_KEY);
+  window.sessionStorage.removeItem(PENDING_NEXT_KEY);
+  return value;
+}
+
 export function centralAuthOrigin() {
   return window.location.hostname.startsWith("ops-staging.")
     ? "https://auth-staging.team401.org"
