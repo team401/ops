@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
-import { centralAuthOrigin } from "@/lib/central-sign-in";
+import { safeNext } from "@/lib/central-sign-in";
 
-// The password form lives on the shared Team 401 Auth page. This route goes
-// there without a return path, so a failed central sign-in cannot loop back
-// through the app.
+// Start the shared Team 401 flow again. It sends the member back to Ops after
+// the password sign-in. Sending them straight to the Auth password page lost
+// the return path, so they landed on the Auth page after signing in.
 export default function LoginPage() {
   useEffect(() => {
-    window.location.replace(
-      `${centralAuthOrigin()}/login.html?application=ops`,
+    const next = safeNext(
+      new URLSearchParams(window.location.search).get("next"),
     );
+    window.location.replace(`/auth/start?next=${encodeURIComponent(next)}`);
   }, []);
 
   return (
